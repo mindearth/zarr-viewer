@@ -1,57 +1,79 @@
-# zarr-viewer
+# zarr-viewer (MindEarth fork)
 
-Live: <https://source-cooperative.github.io/zarr-viewer/>
+Live: <https://mindearth.github.io/zarr-viewer/>
 
-Browser-only viewer for GeoZarr / Zarr raster datasets, built on MapLibre +
-deck.gl + [`@developmentseed/deck.gl-zarr`](https://www.npmjs.com/package/@developmentseed/deck.gl-zarr).
-Sibling of [`raster-viewer`](../raster-viewer) (which targets COGs) — both
-build on [`@developmentseed/deck.gl-raster`](https://www.npmjs.com/package/@developmentseed/deck.gl-raster).
+This is MindEarth's fork of
+[source-cooperative/zarr-viewer](https://github.com/source-cooperative/zarr-viewer),
+a browser-only viewer for GeoZarr / Zarr raster datasets. It is built on MapLibre,
+deck.gl and
+[`@developmentseed/deck.gl-zarr`](https://www.npmjs.com/package/@developmentseed/deck.gl-zarr),
+and reads plain HTTP Zarr (v2 and v3) as well as
+[Icechunk](https://icechunk.io/) stores. For how the upstream viewer works
+(profiles, URL params, bundled examples), see the upstream README. This page
+lists only what the fork changes.
 
-The viewer dispatches by **profile** — a capability (render path, selector UI,
-default rescale, metadata handling), not a per-dataset config. Each profile
-lives in `src/zarr/profiles/<id>/`. Pick one explicitly with `?p=<id>`;
-otherwise the chassis defaults to `scalar-grid`, upgrading to `multiscale-grid`
-when an async probe detects a multiscale pyramid. Four profiles ship on `main`:
+## Changes from upstream
 
-- **`scalar-grid`** — _Scalar grid (colormap)_. Default. Single-band geographic
-  grids with CF lat/lon coordinates → colormap (e.g. ECMWF/GFS forecast cubes,
-  FireSmoke PM2.5, FTW field boundaries).
-- **`band-composite`** — _RGB band composite_. Multi-band int8 arrays rendered
-  as a runtime-selectable RGB composite (e.g. AlphaEarth Foundations 64-band
-  embeddings).
-- **`multiscale-grid`** — _Multiscale grid (colormap)_. GeoZarr multiscale
-  pyramids, single-band → colormap (e.g. Meta CHM v2 canopy height);
-  auto-detected from the pyramid structure.
-- **`image-orthographic`** — _Image (OME-Zarr)_. Non-geographic OME-Zarr
-  bioimaging stores (no CRS/lat-lon), rendered in a standalone deck.gl
-  `OrthographicView` instead of the MapLibre map (e.g. IDR microscopy).
+### `rgb-multiscale` profile
 
-Stores are read with zarrita over both plain HTTP Zarr (v2 and v3) and
-[Icechunk](https://icechunk.io/) (via
-[`icechunk-js`](https://www.npmjs.com/package/icechunk-js)); many of the bundled
-examples are `.icechunk` datasets. See `src/data/examples.ts` for the full list.
+New profile for RGB(A) composites stored as GeoZarr multiscale pyramids. It
+matches an int8/uint8 variable shaped `[..., band, y, x]` with 3 bands (RGB)
+or 4 bands (RGBA, the 4th band is alpha), based on dtype and shape only, never
+on variable or band names. Select it with `?p=rgb-multiscale`.
 
-## Colormap styling URL params
+- For RGBA stores it reads only R, G and B, and derives alpha as
+  `(r|g|b) != 0`. This saves one band request per tile.
+- It loads tiles one pyramid level coarser than the screen resolution
+  (`tileLodScale` 0.5 on `ReportingZarrLayer`), which means fewer requests.
+- Code: `src/zarr/profiles/rgb-multiscale/`.
 
-For the colormapped profiles (`scalar-grid`, `multiscale-grid`):
+### `amber` colormap
 
-- **`colormap=<name>`**: any deck.gl-raster colormap, plus **`amber`**, the
-  MindEarth night-lights ramp (dark amber to warm white). `amber` is not in the
-  deck.gl-raster sprite. It is built from its colour stops at load time
-  (`src/render/custom-colormaps.ts`) and added to the sprite as an extra row.
-- **`fade=F`** (0 < F ≤ 1, off by default): opacity fades in over the low end
-  of the scale window. With t = (v − lo) / (hi − lo), where [lo, hi] is
-  `rescale=lo,hi` or, if that's not set, the auto range, alpha =
-  clamp(t / F, 0, 1). It is applied before stretch and gamma. Example:
-  `rescale=0,200&fade=0.15` is transparent at v ≤ 0, 50% at v = 15 and opaque
-  from v = 30, so the basemap shows through dim pixels. NaN/nodata and
-  `mask_below`/`mask_above` still make pixels fully transparent. Any value
-  outside (0, 1] is ignored. The scalar-grid preloaded time-slider path
-  (texture array) doesn't apply it.
+`?colormap=amber` is the MindEarth night-lights ramp, from dark amber to warm
+white. It is not part of the deck.gl-raster colormap sprite. The app builds it
+from its colour stops at load time and adds it to the sprite as an extra row
+(`src/render/custom-colormaps.ts`). It is listed in the colormap pickers and
+also works in the CPU-coloured profiles (image, unstructured-grid).
+
+### `fade` opacity fade-in
+
+`?fade=F` (0 < F ≤ 1, off by default) is for the colormapped profiles
+(`scalar-grid`, `multiscale-grid`). Opacity rises from 0 to 1 over the first
+fraction F of the scale window:
+
+```
+t     = (v - lo) / (hi - lo)     # [lo, hi] = rescale=lo,hi, else the auto range
+alpha = clamp(t / F, 0, 1)       # applied before stretch / gamma
+```
+
+For example, `rescale=0,200&fade=0.15` is transparent at v ≤ 0, 50% opaque at
+v = 15 and fully opaque from v = 30, so the basemap shows through dim pixels.
+
+- NaN/nodata pixels and pixels removed by `mask_below` / `mask_above` stay
+  fully transparent.
+- Values outside (0, 1] are ignored.
+- It can also be set from the Styling panel, with the "Fade in low end"
+  checkbox.
+- It is not applied in the scalar-grid preloaded time-slider path (texture
+  array).
+
+Example with the SUPR night-lights dataset:
 
 ```
 ?url=https://data.source.coop/mindearth/supr-ntl/supr-ntl-world-2025.zarr&colormap=amber&rescale=0,200&fade=0.15&basemap=dark
 ```
+
+### Deploy
+
+`.github/workflows/deploy.yml` publishes to GitHub Pages on every push to
+`main` or `rgb-composite-multiscale`. It can also be started by hand
+(`workflow_dispatch`) on any branch.
+
+## Remotes
+
+- `origin`: `mindearth/zarr-viewer` (this fork)
+- `upstream`: `source-cooperative/zarr-viewer`, the original. Sync with
+  `git fetch upstream` and then rebase or merge `upstream/main`.
 
 ## Development
 
@@ -60,4 +82,4 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm test` runs the vitest suite; `pnpm build` runs `tsc` + Vite build.
+`pnpm test` runs the vitest suite. `pnpm build` runs `tsc` and the Vite build.
