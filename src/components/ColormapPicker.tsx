@@ -6,6 +6,8 @@ export type ColormapOption = {
   label: string;
   rowIndex: number;
   reversed?: boolean;
+  /** CSS background for a colormap that isn't in the sprite PNG. */
+  gradient?: string;
 };
 
 export type ColormapPickerProps = {
@@ -34,7 +36,17 @@ export function ColormapPicker({
   const swatchWidth = 80;
   const stripHeight = swatchHeight * rowCount;
 
-  function swatchStyle(rowIndex: number, reversed?: boolean): CSSProperties {
+  function swatchStyle(
+    rowIndex: number,
+    reversed?: boolean,
+    gradient?: string,
+  ): CSSProperties {
+    if (gradient) {
+      return {
+        backgroundImage: gradient,
+        transform: reversed ? "scaleX(-1)" : undefined,
+      };
+    }
     return {
       backgroundImage: `url(${colormapsPngUrl})`,
       backgroundRepeat: "no-repeat",
@@ -169,7 +181,7 @@ export function ColormapPicker({
             style={{
               height: swatchHeight,
               borderRadius: 2,
-              ...swatchStyle(active.rowIndex, active.reversed),
+              ...swatchStyle(active.rowIndex, active.reversed, active.gradient),
             }}
           />
         )}
@@ -241,7 +253,7 @@ export function ColormapPicker({
                   style={{
                     height: swatchHeight,
                     borderRadius: 2,
-                    ...swatchStyle(o.rowIndex, o.reversed),
+                    ...swatchStyle(o.rowIndex, o.reversed, o.gradient),
                   }}
                 />
               </div>

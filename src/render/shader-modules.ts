@@ -125,3 +125,48 @@ export const LogStretch = {
     strength: props.strength ?? 99,
   }),
 } as const;
+
+type OpacityFadeProps = { fade: number };
+
+/** Opacity for a position `t` in the rescale window: rises linearly from 0 at
+ * t=0 to 1 at t=fade, then stays 1. CPU twin of {@link OpacityFade}. */
+export function opacityFadeAlpha(t: number, fade: number): number {
+  return Math.min(1, Math.max(0, t / fade));
+}
+
+/** Opacity fade-in over the low end of the rescale window. Insert right AFTER
+ * the rescale step (color.r = window position t, clamped to [0, 1]) and before
+ * stretch/gamma; it records alpha = clamp(t / fade, 0, 1). Pair with
+ * {@link ApplyOpacityFade} after the colormap, which overwrites color.a. */
+export const OpacityFade = {
+  name: "opacityFade",
+  fs: `uniform opacityFadeUniforms {
+  float fade;
+} opacityFade;
+float opacityFadeAlpha = 1.0;
+`,
+  inject: {
+    "fs:DECKGL_FILTER_COLOR": `
+  opacityFadeAlpha = clamp(color.r / max(opacityFade.fade, 1e-6), 0.0, 1.0);
+`,
+  },
+  uniformTypes: {
+    fade: "f32",
+  },
+  getUniforms: (props: Partial<OpacityFadeProps>) => ({
+    fade: props.fade ?? 1,
+  }),
+} as const;
+
+/** Multiplies the final pixel's alpha by the value {@link OpacityFade}
+ * recorded. Insert AFTER the colormap. No `dependencies` link on purpose: luma
+ * hoists dependencies to the front of the module list, which would run the
+ * capture before the rescale. */
+export const ApplyOpacityFade = {
+  name: "applyOpacityFade",
+  inject: {
+    "fs:DECKGL_FILTER_COLOR": `
+  color.a *= opacityFadeAlpha;
+`,
+  },
+} as const;

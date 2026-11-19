@@ -1,7 +1,12 @@
-import { COLORMAP_INDEX } from "@developmentseed/deck.gl-raster/gpu-modules";
 import colormapsPngUrl from "@developmentseed/deck.gl-raster/gpu-modules/colormaps.png";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import {
+  COLORMAP_NAMES,
+  SPRITE_ROW_COUNT,
+  customColormapCss,
+  resolveColormapIndex,
+} from "../render/custom-colormaps";
 import type { AutoStats } from "../render/stats";
 import { percentileFromHistogram } from "../render/stats";
 import type {
@@ -28,13 +33,15 @@ const STRETCH_OPTIONS: { value: Stretch; label: string }[] = [
   { value: "sqrt", label: "Sqrt" },
 ];
 
-const COLORMAP_NAMES = Object.keys(COLORMAP_INDEX).sort();
-const COLORMAP_ROW_COUNT = Object.keys(COLORMAP_INDEX).length;
 const COLORMAP_OPTIONS: ColormapOption[] = COLORMAP_NAMES.map((name) => ({
   name,
   label: name,
-  rowIndex: (COLORMAP_INDEX as Record<string, number>)[name] ?? 0,
+  rowIndex: resolveColormapIndex(name) ?? 0,
+  gradient: customColormapCss(name),
 }));
+
+/** Fade-in fraction used when the "Fade in low end" toggle is switched on. */
+const DEFAULT_FADE = 0.15;
 
 const SNAP_COLLAPSED = 56;
 
@@ -248,7 +255,7 @@ export function ControlsPanel({
                   <span className="field-label">Colormap</span>
                   <ColormapPicker
                     colormapsPngUrl={colormapsPngUrl}
-                    rowCount={COLORMAP_ROW_COUNT}
+                    rowCount={SPRITE_ROW_COUNT}
                     value={state.colormap ?? "viridis"}
                     options={COLORMAP_OPTIONS}
                     onChange={(name) => update({ colormap: name })}
@@ -307,6 +314,49 @@ export function ControlsPanel({
                       onChange={(e) => update({ maskAbove: e.target.checked })}
                     />
                   </label>
+                </div>
+                <div style={{ display: "grid", gap: 4 }}>
+                  <label
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 6,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <input
+                        type="checkbox"
+                        checked={state.fade !== null}
+                        onChange={(e) =>
+                          update({ fade: e.target.checked ? DEFAULT_FADE : null })
+                        }
+                      />
+                      <span
+                        className="field-label"
+                        style={{ textTransform: "none" }}
+                      >
+                        Fade in low end
+                      </span>
+                    </span>
+                    {state.fade !== null && (
+                      <span className="mono field-label" style={{ textTransform: "none" }}>
+                        {Math.round(state.fade * 100)}%
+                      </span>
+                    )}
+                  </label>
+                  {state.fade !== null && (
+                    <input
+                      type="range"
+                      aria-label="Fade-in fraction"
+                      min={0.01}
+                      max={1}
+                      step={0.01}
+                      value={state.fade}
+                      onChange={(e) => update({ fade: Number(e.target.value) })}
+                    />
+                  )}
                 </div>
                 <label style={{ display: "grid", gap: 4 }}>
                   <span className="field-label">Stretch</span>

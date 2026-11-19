@@ -1,4 +1,8 @@
 import { COLORMAP_INDEX } from "@developmentseed/deck.gl-raster/gpu-modules";
+import {
+  CUSTOM_COLORMAPS,
+  sampleColormapStops,
+} from "../render/custom-colormaps";
 import colormapsPngUrl from "@developmentseed/deck.gl-raster/gpu-modules/colormaps.png";
 
 /** The colormaps sprite is one row per colormap (height = colormap count), each
@@ -47,6 +51,12 @@ function loadSprite(): Promise<ImageData> {
 export async function loadColormapLut(name: string): Promise<Uint8Array | null> {
   const cached = lutCache.get(name);
   if (cached) return cached;
+  const custom = CUSTOM_COLORMAPS[name];
+  if (custom) {
+    const lut = new Uint8Array(sampleColormapStops(custom, 256));
+    lutCache.set(name, lut);
+    return lut;
+  }
   const rowIndex = (COLORMAP_INDEX as Record<string, number>)[name];
   if (rowIndex === undefined) return null;
 
@@ -74,5 +84,12 @@ export async function loadColormapLut(name: string): Promise<Uint8Array | null> 
  * when it hasn't been loaded yet. Call {@link loadColormapLut} earlier (e.g.
  * in `prepare()`) to prime the cache before `buildLayer` runs. */
 export function getColormapLut(name: string): Uint8Array | null {
-  return lutCache.get(name) ?? null;
+  const cached = lutCache.get(name);
+  if (cached) return cached;
+  // Custom colormaps need no sprite fetch, so build them on demand.
+  const custom = CUSTOM_COLORMAPS[name];
+  if (!custom) return null;
+  const lut = new Uint8Array(sampleColormapStops(custom, 256));
+  lutCache.set(name, lut);
+  return lut;
 }

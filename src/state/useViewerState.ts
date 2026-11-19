@@ -35,6 +35,14 @@ const parseGamma = (raw: string | null): number => {
   return n;
 };
 
+/** Parse `?fade=F`: a number with 0 < F ≤ 1, else `null` (off). */
+const parseFade = (raw: string | null): number | null => {
+  if (raw === null || raw === "") return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0 || n > 1) return null;
+  return n;
+};
+
 const parseMinZoomOverride = (raw: string | null): number | null => {
   if (raw === null || raw === "") return null;
   const n = Number(raw);
@@ -110,6 +118,7 @@ export function parseViewerState(p: URLSearchParams): ViewerState {
     rescale: parseRescale(p.get("rescale")),
     maskBelow: p.get("mask_below") === "1",
     maskAbove: p.get("mask_above") === "1",
+    fade: parseFade(p.get("fade")),
     labelsAbove: p.get("labels") !== "below",
     profileId: p.get("p"),
     branch: p.get("branch"),
@@ -122,7 +131,7 @@ export function parseViewerState(p: URLSearchParams): ViewerState {
 
 /** Apply a `ViewerStateUpdate` patch to the URL params object. Setting a
  * field to `null` clears it; setting to a non-default value writes it. */
-function applyChassisPatch(p: URLSearchParams, patch: ViewerStateUpdate): void {
+export function applyChassisPatch(p: URLSearchParams, patch: ViewerStateUpdate): void {
   if (patch.url !== undefined) {
     if (patch.url) p.set("url", patch.url);
     else p.delete("url");
@@ -166,6 +175,10 @@ function applyChassisPatch(p: URLSearchParams, patch: ViewerStateUpdate): void {
   if (patch.maskAbove !== undefined) {
     if (patch.maskAbove) p.set("mask_above", "1");
     else p.delete("mask_above");
+  }
+  if (patch.fade !== undefined) {
+    if (patch.fade === null) p.delete("fade");
+    else p.set("fade", String(patch.fade));
   }
   if (patch.labelsAbove !== undefined) {
     if (patch.labelsAbove) p.delete("labels");

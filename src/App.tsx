@@ -36,6 +36,7 @@ import { humanizeError, Toast } from "./components/Toast";
 import { ZoomHint } from "./components/ZoomHint";
 import { createLogger } from "./log";
 import { PyramidBadge } from "./components/PyramidBadge";
+import { appendCustomColormapRows } from "./render/custom-colormaps";
 import { installKeepMinZoomTiles } from "./render/keep-min-zoom-tiles";
 import * as tileActivity from "./render/tile-activity";
 import type { AutoStats } from "./render/stats";
@@ -602,7 +603,7 @@ export default function App() {
     (async () => {
       const resp = await fetch(colormapsPngUrl);
       const bytes = await resp.arrayBuffer();
-      const image = await decodeColormapSprite(bytes);
+      const image = appendCustomColormapRows(await decodeColormapSprite(bytes));
       if (cancelled) return;
       setColormapTexture(createColormapTexture(device, image));
     })();

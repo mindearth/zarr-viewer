@@ -4,22 +4,24 @@ import type {
 } from "@developmentseed/deck.gl-raster";
 import {
   buildCompositeBandsProps,
-  COLORMAP_INDEX,
   Colormap,
   CompositeBands,
   FilterNoDataVal,
 } from "@developmentseed/deck.gl-raster/gpu-modules";
 import type { Texture } from "@luma.gl/core";
 import {
+  ApplyOpacityFade,
   FilterNaN,
   Gamma,
   LogStretch,
   MASK_NO_LOWER,
   MASK_NO_UPPER,
   MaskOutsideRange,
+  OpacityFade,
   PerBandLinearRescale,
   SqrtStretch,
 } from "./shader-modules";
+import { resolveColormapIndex } from "./custom-colormaps";
 import {
   percentileFromHistogram,
   type AutoStats,
@@ -60,6 +62,9 @@ export type SingleBandRenderState = {
   maskBelow: boolean;
   /** When true, discard pixels above the resolved rescale window's high end. */
   maskAbove: boolean;
+  /** Opacity fade-in fraction F in (0, 1]: alpha rises 0→1 over the first F
+   * of the rescale window. `null` = off. */
+  fade?: number | null;
 };
 
 function effectiveNodata(
@@ -108,7 +113,8 @@ function resolveRescale(
 
 /** Render a single-band `MultiBandTileData` (one r-channel texture keyed
  * `"1"`) as a colormapped raster. Pipeline: CompositeBands → nodata filter
- * → per-band rescale → stretch → gamma → colormap. */
+ * → per-band rescale → [opacity fade] → stretch → gamma → colormap
+ * → [apply fade alpha]. */
 export function buildSingleBandRenderTile(
   state: SingleBandRenderState,
   colormapTexture: Texture,
@@ -116,7 +122,7 @@ export function buildSingleBandRenderTile(
 ) {
   const name = state.colormap.toLowerCase();
   const colormapIndex =
-    (COLORMAP_INDEX as Record<string, number>)[name] ?? COLORMAP_INDEX.viridis;
+    resolveColormapIndex(name) ?? resolveColormapIndex("viridis")!;
 
   return function renderTile(data: MultiBandTileData): RenderTileResult {
     if (data.bands.size === 0) return { renderPipeline: [] };
@@ -150,6 +156,7 @@ export function buildSingleBandRenderTile(
     }
 
     const rescale = resolveRescale(state, autoStats);
+    const fade = rescale && state.fade ? state.fade : null;
     if (rescale) {
       const [lo, hi] = rescale;
       if (state.maskBelow || state.maskAbove) {
@@ -178,6 +185,7 @@ export function buildSingleBandRenderTile(
           ],
         },
       });
+      if (fade) pipeline.push({ module: OpacityFade, props: { fade } });
     }
 
     pushAdjustments(state, pipeline);
@@ -186,6 +194,7 @@ export function buildSingleBandRenderTile(
       module: Colormap,
       props: { colormapTexture, colormapIndex, reversed: false },
     });
+    if (fade) pipeline.push({ module: ApplyOpacityFade });
 
     return { renderPipeline: pipeline };
   };

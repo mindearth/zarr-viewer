@@ -31,6 +31,28 @@ Stores are read with zarrita over both plain HTTP Zarr (v2 and v3) and
 [`icechunk-js`](https://www.npmjs.com/package/icechunk-js)); many of the bundled
 examples are `.icechunk` datasets. See `src/data/examples.ts` for the full list.
 
+## Colormap styling URL params
+
+For the colormapped profiles (`scalar-grid`, `multiscale-grid`):
+
+- **`colormap=<name>`**: any deck.gl-raster colormap, plus **`amber`**, the
+  MindEarth night-lights ramp (dark amber to warm white). `amber` is not in the
+  deck.gl-raster sprite. It is built from its colour stops at load time
+  (`src/render/custom-colormaps.ts`) and added to the sprite as an extra row.
+- **`fade=F`** (0 < F ≤ 1, off by default): opacity fades in over the low end
+  of the scale window. With t = (v − lo) / (hi − lo), where [lo, hi] is
+  `rescale=lo,hi` or, if that's not set, the auto range, alpha =
+  clamp(t / F, 0, 1). It is applied before stretch and gamma. Example:
+  `rescale=0,200&fade=0.15` is transparent at v ≤ 0, 50% at v = 15 and opaque
+  from v = 30, so the basemap shows through dim pixels. NaN/nodata and
+  `mask_below`/`mask_above` still make pixels fully transparent. Any value
+  outside (0, 1] is ignored. The scalar-grid preloaded time-slider path
+  (texture array) doesn't apply it.
+
+```
+?url=https://data.source.coop/mindearth/supr-ntl/supr-ntl-world-2025.zarr&colormap=amber&rescale=0,200&fade=0.15&basemap=dark
+```
+
 ## Development
 
 ```sh

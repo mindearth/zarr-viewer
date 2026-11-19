@@ -1,22 +1,25 @@
-import { COLORMAP_INDEX } from "@developmentseed/deck.gl-raster/gpu-modules";
 import colormapsPngUrl from "@developmentseed/deck.gl-raster/gpu-modules/colormaps.png";
 import { ColormapPicker, type ColormapOption } from "../../../components/ColormapPicker";
 import { DebouncedSlider } from "../../../components/DebouncedSlider";
 import { RangeSlider } from "../../../components/RangeSlider";
 import { StepperRange } from "../../../components/StepperRange";
 import { dimTint, tintLabelStyle } from "../../dim-colors";
+import {
+  COLORMAP_NAMES,
+  SPRITE_ROW_COUNT,
+  customColormapCss,
+  resolveColormapIndex,
+} from "../../../render/custom-colormaps";
 import { percentileFromHistogram } from "../../../render/stats";
 import type { ProfileControlsProps } from "../../profile";
 import type { ImageOrthographicContext, ImageOrthographicState } from "./types";
 
-const COLORMAP_ROW_COUNT = Object.keys(COLORMAP_INDEX).length;
-const COLORMAP_OPTIONS: ColormapOption[] = Object.keys(COLORMAP_INDEX)
-  .sort()
-  .map((name) => ({
-    name,
-    label: name,
-    rowIndex: (COLORMAP_INDEX as Record<string, number>)[name] ?? 0,
-  }));
+const COLORMAP_OPTIONS: ColormapOption[] = COLORMAP_NAMES.map((name) => ({
+  name,
+  label: name,
+  rowIndex: resolveColormapIndex(name) ?? 0,
+  gradient: customColormapCss(name),
+}));
 
 export function ImageOrthographicControls({
   ctx,
@@ -32,7 +35,7 @@ export function ImageOrthographicControls({
           <span className="field-label">Colormap</span>
           <ColormapPicker
             colormapsPngUrl={colormapsPngUrl}
-            rowCount={COLORMAP_ROW_COUNT}
+            rowCount={SPRITE_ROW_COUNT}
             value={state.colormap}
             options={COLORMAP_OPTIONS}
             onChange={(name) => update({ colormap: name })}

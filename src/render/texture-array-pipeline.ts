@@ -5,7 +5,6 @@ import type {
 } from "@developmentseed/deck.gl-raster";
 import {
   Colormap,
-  COLORMAP_INDEX,
   LinearRescale,
 } from "@developmentseed/deck.gl-raster/gpu-modules";
 import type { GetTileDataOptions } from "@developmentseed/deck.gl-zarr";
@@ -26,6 +25,7 @@ import {
   MaskOutsideRange,
   SqrtStretch,
 } from "./shader-modules";
+import { resolveColormapIndex } from "./custom-colormaps";
 import {
   percentileFromHistogram,
   type AutoStats,
@@ -405,7 +405,7 @@ export function buildTextureArrayRenderTile(
 ) {
   const name = state.colormap.toLowerCase();
   const colormapIndex =
-    (COLORMAP_INDEX as Record<string, number>)[name] ?? COLORMAP_INDEX.viridis;
+    resolveColormapIndex(name) ?? resolveColormapIndex("viridis")!;
 
   let rescale: [number, number] | null = null;
   if (state.rescale) rescale = safeRange(state.rescale);

@@ -27,6 +27,10 @@ export type ViewerState = {
   /** As {@link maskBelow}, but for pixels ABOVE the window's high end. The two
    * are independent: both on = mask everything outside the window. */
   maskAbove: boolean;
+  /** Opacity fade-in (`?fade=F`, 0 < F ≤ 1): alpha rises linearly from 0 to 1
+   * over the first F of the resolved rescale window, then stays 1. `null` =
+   * off (the default). Display-only; single-band GPU render path. */
+  fade: number | null;
   labelsAbove: boolean;
   /** Explicit profile id override (`?p=`). Inferred from `url` when null. */
   profileId: string | null;
