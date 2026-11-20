@@ -1037,6 +1037,13 @@ export default function App() {
         onDismiss={() => setTileNoticeDismissed(true)}
       />
 
+      <img
+        src={`${import.meta.env.BASE_URL}mindearth-logo.png`}
+        alt="MindEarth"
+        width={120}
+        style={{ position: "absolute", top: 16, left: 16, zIndex: 4, pointerEvents: "none" }}
+      />
+
       <FullscreenButton />
 
       {/* Geolocate is map-only (meaningless in the pixel-space image profile).
